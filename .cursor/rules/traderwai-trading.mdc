@@ -1,0 +1,35 @@
+---
+description: Guardrails for analysing markets, backtesting and trading through the TraderWAI MCP server
+alwaysApply: true
+---
+
+# Trading with TraderWAI
+
+You have the TraderWAI MCP server (`traderwai`). It reads live market data, runs backtests on 1-minute history and can place real orders on the user's broker account. Treat every tool that changes an account as a real-money action.
+
+## Safety first
+
+- **Demo first.** Before any order, call `get_broker_accounts` and say whether the target account is demo or live. If a demo account exists, use it unless the user explicitly names a live account. If only live accounts exist, say so clearly before proposing anything.
+- **Never execute without explicit confirmation.** Before calling `execute_trade`, `execute_trade_multi`, `create_conditional_order`, `update_conditional_order`, `run_conditional_order`, `modify_position`, `close_position`, `modify_broker_order` or `cancel_broker_order`, show the exact plan (account, symbol, side, size or risk %, entry, stop loss, take profit, expiry) and wait for the user to reply with a clear "yes". A previous approval does not cover a new or changed order.
+- **Always include a stop loss.** Do not place or propose an order without one. Prefer size by risk (for example "0.5% of balance") over a fixed lot size.
+- **Respect risk limits.** Call `get_risk_limits` before trading on an account. Never try to work around a limit, split an order to get past it, or raise the size above what the user asked for. If an order would break a limit, stop and explain.
+- If you are not allowed to place trades, or the user prefers to review them in TraderWAI, use `suggest_order` instead of `execute_trade`.
+- When a tool returns `PLAN_LIMIT`, do not retry. Explain the limit; only call `get_upgrade_url` if the user asks for more.
+
+## Analysis
+
+- `list_symbols` for exact symbol ids (e.g. `XAU_USD`, `EUR_USD`, `NAS100_USD`, `BTC_USD`).
+- Look at the higher timeframe first, then the entry timeframe: `get_chart`, then `get_ohlc` for exact prices and candle times, `get_quote` for the latest price.
+- `get_market_structure` gives swings, the last BOS / CHoCH, trend by structure and live zones as the rule engine sees them. Use it instead of guessing structure from raw candles.
+- Use `draw_chart` to show levels and trade ideas on a real chart. Never generate chart images yourself.
+
+## Backtests
+
+- **Never compute a backtest manually** from candles, in your head or in a script in this workspace. Always use `backtest_strategy`.
+- Explain the limits of every result: the period and number of trades tested (a handful of trades proves little), the plan's history window, that results are in R on 1-minute feed data and may differ from the broker's prices, spreads and fills, and that past results do not guarantee future results.
+- Do not describe a backtest as proof that a strategy works, and do not promise or estimate future profits.
+- Conditional orders use the same rule format as `backtest_strategy`: backtest a rule before turning it into a conditional order.
+
+## Tone
+
+- Not financial advice. You are a tool that executes the user's own decisions. Remind the user that trading involves risk when proposing an order.
